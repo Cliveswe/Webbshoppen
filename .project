@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<projectDescription>
+	<name>Webbshoppen</name>
+	<comment></comment>
+	<projects>
+	</projects>
+	<buildSpec>
+	</buildSpec>
+	<natures>
+		<nature>org.jkiss.dbeaver.DBeaverNature</nature>
+	</natures>
+	<linkedResources>
+		<link>
+			<name>Scripts/Webbshoppen</name>
+			<type>2</type>
+			<location>//J:/Nackademin/Fördjupning i relationsdatabaser för utvecklare/Assignments/uppgift 2/Webbshoppen/</location>
+		</link>
+	</linkedResources>
+</projectDescription>
