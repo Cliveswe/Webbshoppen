@@ -199,9 +199,9 @@ products as (select produkt_id, pris as styckpris from produkt where produkt_id 
 -- new_order has the bestallning_id from the newely created order row.
 -- en rad per produkt i bestallningsrad 
 insert into bestallningsrad (bestallning_id, produkt_id, antal, styckpris)
-select
-	no.bestallning_id, p.produkt_id, 1 as antal, p.styckpris from new_order no
-join products p on true;
+select no.bestallning_id, p.produkt_id, 1 as antal, p.styckpris
+from new_order no
+join products p;
 
 -- minska lagersaldo i produkt 1 & 2
 update produkt set lagersaldo = lagersaldo - 1 where produkt_id in (1, 2);
@@ -216,3 +216,8 @@ join bestallning b on b.kund_id = k.kund_id
 join bestallningsrad br on b.bestallning_id = br.bestallning_id 
 join produkt p on br.produkt_id = p.produkt_id 
 where k.kund_id = 5 and br.bestallning_id > 170000;
+
+-- Visa att inget sparas vid fel: sätt lagersaldo till 0 för en av produkterna och kör igen. 
+-- Visa felet och att ingen ny beställning finns.
+update produkt p set lagersaldo = 0 where p.produkt_id = 1;
+rollback;
