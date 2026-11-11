@@ -19,10 +19,26 @@
 -- behöver veta när var och en senast handlade.
 --
 -- Tips: frågan tar några sekunder. Kör först EXPLAIN utan ANALYZE — den visar
--- planen direkt, utan att köra frågan. Leta efter SubPlan: hur många gånger
--- körs den inre delen? Det finns två sätt att göra frågan snabbare: ett index,
+-- planen direkt, utan att köra frågan. 
+-- Leta efter SubPlan: hur många gånger körs den inre delen? it loops 998 times.
+-- Det finns två sätt att göra frågan snabbare: ett index,
 -- eller att skriva om frågan.
 
+
+/*
+ * Seq Scan on bestallning b
+ * Execution Time 7887,138 ms
+ * loops 998
+ * rows 3,89
+ * 
+ * Index idx_kund_ort 
+ * Execution time 7954,114
+ * No improvement
+ * 
+ * index idx_bestallning_kund_id_bestalld
+ * Execution time avg. 6,322
+ * Big improvement
+ * */
 EXPLAIN ANALYZE
 SELECT k.kund_id,
        k.fornamn,
@@ -32,6 +48,44 @@ SELECT k.kund_id,
 FROM kund k
 WHERE k.ort = 'Lund';
 
+/*
+ * Seq Scan on kund k
+ * Execution Time 21,198 ms
+ * loops 1
+ * rows 998
+ * 
+ * Index idx_kund_ort
+ * Execution time 18,787
+ * A small improvement
+ * 
+ * index idx_bestallning_kund_id_bestalld
+ * Execution time 6,432
+ * Another small improvement
+ * */
+EXPLAIN ANALYZE
+select k.kund_id,
+k.fornamn,
+max(b.bestalld) as senaste
+from kund k 
+left join bestallning b on k.kund_id = b.kund_id
+where k.ort ='Lund'
+group by k.kund_id, k.fornamn;
+
+-- Create an index on the where filter.
+create index idx_kund_ort on kund(ort) ;
+drop index idx_kund_ort;
+
+-- Create a index on the kund_id and bestalld columns.
+create index idx_bestallning_kund_id_bestalld on bestallning(kund_id, bestalld);
+drop index idx_bestallning_kund_id_bestalld;
+
+/*
+ * Perhaps the best improvemnent is to re-write the sup-query to a join. No index overhead.
+ * Adding an index improves both queries however both queries have similar execution times.
+ * There is a big improvement on the sub-query execution time when using a index. There is an
+ * improvement on the re-written join query but not a big an improvement when compairing the
+ * sub-query with join query.
+ */
 
 -- ----------------------------------------------------------------------------
 -- Fråga 2 — Sålda exemplar av en produkt
@@ -39,12 +93,39 @@ WHERE k.ort = 'Lund';
 -- Inköparen tittar på hur många exemplar av en produkt som sålts sedan
 -- 15 september. Körs för många produkter varje dag.
 
+/*
+ * Index Scan on bestallning b
+ * Execution Time 34,282 ms
+ * loops 593
+ * rows 0,02
+ * 
+ * The Parallel Seq	Scan filters 199 802 rows to locate 198 rows matching the filter produkt_id = 42
+ * in the 200 000 rows total.
+ * This is inefficient because of the large numbers of filtered rows.
+ * The Index Scan filters 1 row per 593 loops (index scans).
+ * 
+ * Since bestallning(bestallning_id) is a primary key and thus indexed automatically and 
+ * bestallningsrad(bestallning_id, produkt_id) is a composit key it since to index the filter 
+ * bestallningsrad.produkt_id = 42.
+ */
 EXPLAIN ANALYZE
 SELECT sum(r.antal) AS salda
 FROM bestallningsrad r
 JOIN bestallning b ON b.bestallning_id = r.bestallning_id
 WHERE r.produkt_id = 42
   AND b.bestalld >= '2026-09-15';
+
+/*
+ * Bitmap Index Scan on idx_bestallnigsrad_produkt_id
+ * Execution Time 2,191 ms
+ * loops 1
+ * rows 593
+ * 
+ * Since bestallningsrad(produkt_id) is now indexed it now locates all 593 rows containing the 
+ * produkt_id = 42 in 1 loop.
+ */
+create index idx_bestallningrad_produkt_id on bestallningsrad (produkt_id);
+drop index idx_bestallningrad_produkt_id;
 
 
 -- ----------------------------------------------------------------------------
@@ -53,8 +134,76 @@ WHERE r.produkt_id = 42
 -- Kundtjänst skriver efternamnet med små eller stora bokstäver.
 -- Efternamnen är sparade med stor första bokstav, till exempel 'Lind'.
 
+/*
+ * Seq Scan on kund
+ * Execution Time 3,614ms
+ * loops 1
+ * rows 250
+ * However the query is filtering 49 750 rows and passing 250 rows for a total of 50 000 rows.
+ * That meand 49 750 rows did not meet the filter on ort and lower(efternamn). Note kund has
+ * 50 000 rows in the table. Thus the query is scanning the entire table.
+ * 
+ */
 EXPLAIN ANALYZE
 SELECT kund_id, fornamn, efternamn
 FROM kund
 WHERE lower(efternamn) = 'lind'
   AND ort = 'Malmö';
+
+/*
+ * Bitmap Index Scan on idx_kund_lower_efternamn
+ * Execution Time 0,614 ms
+ * loops 1
+ * rows 2495
+ *
+ * However, this only performs matchs on kund(efternamn). It is effective by reduceing the 
+ * result from 50 000 to 2 495 rows. 
+ */
+-- Create functional index on lower(efternamn)
+create index idx_kund_lower_efternamn on kund(lower(efternamn));
+drop index idx_kund_lower_efternamn;
+
+
+/*
+ * Bitmap Index Scan on idx_kund_lower_efternamn
+ * Execution Time 0,184ms
+ * loops 1
+ * rows 250
+ *
+ * Adding this index the query is now scanning 250 rows in total. Thus the composite index
+ * idx_kund_lower_efternamn_ort eliminating the need to scan for ort first as in the index above.
+ * This is a single index scan to retrieve the exact matching rows (250 rows). 
+ *  
+ */
+-- Create functional index on lower(efternamn)
+create index idx_kund_lower_efternamn_ort on kund(lower(efternamn), ort);
+drop index idx_kund_lower_efternamn_ort;
+
+
+
+-- ============================================================================
+-- Inlämningsuppgift 2, Del B — En säker beställning
+-- Fördjupning i relationsdatabaser för utvecklare, HT-26
+-- ============================================================================
+rollback;
+-- Transaction en säker beställning
+-- Lägger en beställning med två produkter för en kund
+
+begin;
+
+-- ny rad i bestallning (make use of the default values)
+with -- multiple Common Table Expressioins (CTE's)
+new_order as (insert into bestallning (kund_id) values (5) returning bestallning_id),
+products as (select produkt_id, pris as styckpris from produkt where produkt_id in (1, 2))
+
+-- new_order has the bestallning_id from the newely created order row.
+-- en rad per produkt i bestallningsrad 
+insert into bestallningsrad (bestallning_id, produkt_id, antal, styckpris)
+select
+	no.bestallning_id, p.produkt_id, 1 as antal, p.styckpris from new_order no
+join products p on true;
+
+-- minska lagersaldo i produkt 1 & 2
+update produkt set lagersaldo = lagersaldo - 1 where produkt_id in (1, 2);
+
+commit;
