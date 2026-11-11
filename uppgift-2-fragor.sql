@@ -207,3 +207,12 @@ join products p on true;
 update produkt set lagersaldo = lagersaldo - 1 where produkt_id in (1, 2);
 
 commit;
+
+select * from produkt p where p.produkt_id in (1, 2);
+
+select k.kund_id, b.status, br.antal, br.bestallning_id, br.styckpris, p.produkt_id, p.namn, p.pris, p.lagersaldo    
+from kund k
+join bestallning b on b.kund_id = k.kund_id 
+join bestallningsrad br on b.bestallning_id = br.bestallning_id 
+join produkt p on br.produkt_id = p.produkt_id 
+where k.kund_id = 5 and br.bestallning_id > 170000;
