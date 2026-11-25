@@ -339,3 +339,6 @@ to webshop_app;
 -- Use a seperate connection in DBeaver to perform the following statements.
 delete from kund where kund_id = 1;
 select * from kund where kund_id = 1;
+
+-- Server version
+show server_version;
