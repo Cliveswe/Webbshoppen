@@ -201,7 +201,7 @@ products as (select produkt_id, pris as styckpris from produkt where produkt_id 
 insert into bestallningsrad (bestallning_id, produkt_id, antal, styckpris)
 select no.bestallning_id, p.produkt_id, 1 as antal, p.styckpris
 from new_order no
-join products p;
+cross join products p;
 
 -- minska lagersaldo i produkt 1 & 2
 update produkt set lagersaldo = lagersaldo - 1 where produkt_id in (1, 2);
@@ -221,3 +221,94 @@ where k.kund_id = 5 and br.bestallning_id > 170000;
 -- Visa felet och att ingen ny beställning finns.
 update produkt p set lagersaldo = 0 where p.produkt_id = 1;
 rollback;
+
+
+ SELECT b.bestallning_id AS "BestallningId", b.bestalld AS "BestallningDatum", b.status AS "Status", (
+          SELECT COALESCE(sum(b0.antal::numeric(10,2) * b0.styckpris), 0.0)
+          FROM bestallningsrad AS b0
+          WHERE b.bestallning_id = b0.bestallning_id) AS "Summa"
+      FROM bestallning AS b
+      WHERE b.kund_id = 1
+      ORDER BY b.bestalld desc;
+ 
+/*
+ * Del C: ORM 
+ */
+-- Inspect the database before and after running your transaction.
+-- Check product stock before and after
+ SELECT
+    produkt_id,
+    namn,
+    pris,
+    lagersaldo
+FROM produkt
+WHERE produkt_id IN (1, 2)
+ORDER BY produkt_id;
+-- Check the customer's orders
+SELECT
+    b.bestallning_id,
+    b.kund_id,
+    b.bestalld,
+    b.status
+FROM bestallning b
+WHERE b.kund_id = 1
+ORDER BY b.bestallning_id DESC;
+-- Check order rows and order totals
+SELECT
+    b.bestallning_id,
+    b.kund_id,
+    b.bestalld,
+    b.status,
+    br.produkt_id,
+    p.namn AS produktnamn,
+    br.antal,
+    br.styckpris,
+    br.antal * br.styckpris AS rad_summa,
+    SUM(br.antal * br.styckpris)
+        OVER (PARTITION BY b.bestallning_id) AS order_summa
+FROM bestallning b
+JOIN bestallningsrad br
+    ON b.bestallning_id = br.bestallning_id
+JOIN produkt p
+    ON br.produkt_id = p.produkt_id
+WHERE b.kund_id = 1
+ORDER BY b.bestallning_id DESC, br.produkt_id;
+-- Check the latest order in detail
+SELECT
+    b.bestallning_id,
+    b.kund_id,
+    b.bestalld,
+    b.status,
+    br.produkt_id,
+    br.antal,
+    br.styckpris,
+    br.antal * br.styckpris AS rad_summa
+FROM bestallning b
+LEFT JOIN bestallningsrad br
+    ON b.bestallning_id = br.bestallning_id
+ORDER BY b.bestallning_id DESC;
+
+
+
+SELECT produkt_id, namn, lagersaldo
+FROM produkt
+WHERE produkt_id IN (1, 2)
+ORDER BY produkt_id;
+
+
+select version();
+show server_version;
+/* take a look at this later.
+ALTER SYSTEM SET log_statement = 'all';
+SELECT pg_reload_conf();*/
+
+
+-- ============================================================================
+-- Inlämningsuppgift 2, Del D — Säkerhet och administration
+-- Fördjupning i relationsdatabaser för utvecklare, HT-26
+-- ============================================================================
+
+-- Create the application role.
+CREATE ROLE webshop_app
+WITH LOGIN
+PASSWORD 'your_secure_password';
