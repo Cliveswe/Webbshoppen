@@ -309,6 +309,28 @@ SELECT pg_reload_conf();*/
 -- ============================================================================
 
 -- Create the application role.
-CREATE ROLE webshop_app
-WITH LOGIN
-PASSWORD 'your_secure_password';
+create role webshop_app
+with LOGIN
+password 'your_secure_password';
+
+-- Allow access to the public schema
+grant usage on schema public to webshop_app;
+
+-- Grant only the required table permissions
+grant select on table
+    kund,
+    produkt,
+    bestallning,
+    bestallningsrad,
+    kategori,
+    produkt_kategori,
+    recension
+to webshop_app;
+
+grant update on table produkt to webshop_app;
+
+grant insert on table
+	bestallning,
+    bestallningsrad,
+    produkt_kategori
+to webshop_app;
