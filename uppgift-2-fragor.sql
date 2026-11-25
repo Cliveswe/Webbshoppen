@@ -330,7 +330,10 @@ to webshop_app;
 grant update on table produkt to webshop_app;
 
 grant insert on table
-	bestallning,
+    bestallning,
     bestallningsrad,
     produkt_kategori
 to webshop_app;
+
+-- Demonstrate that webshop_app does not have the permission to “delete from kund;”
+-- Use a seperate connection in DBeaver to perform the following statements.
