@@ -231,9 +231,11 @@ rollback;
       WHERE b.kund_id = 1
       ORDER BY b.bestalld desc;
  
-/*
- * Del C: ORM 
- */
+ -- ============================================================================
+-- Inlämningsuppgift 2, Del C — ORM
+-- Fördjupning i relationsdatabaser för utvecklare, HT-26
+-- ============================================================================
+
 -- Inspect the database before and after running your transaction.
 -- Check product stock before and after
  SELECT
