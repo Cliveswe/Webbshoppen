@@ -375,20 +375,30 @@ BEGIN
     	SELECT pris INTO v_pris -- get the products price.
     	FROM produkt 
     	WHERE produkt_id  = v_prod.produkt_id;
+
+  		-- Ensure the product exists
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Produkt med ID % hittades inte.', v_prod.produkt_id;
+        END IF;
     	
-        INSERT INTO bestallningsrad(bestallning_id, produkt_id, antal)
+    	
+    	
+    	-- Insert order into the list of orders.
+        INSERT INTO bestallningsrad(bestallning_id, produkt_id, antal, styckpris)
         VALUES (v_bestallning_id, v_prod.produkt_id, v_prod.antal, v_pris);
  
+ 		-- Reduce inventory.
         UPDATE produkt
         SET lagersaldo = lagersaldo - v_prod.antal
         WHERE produkt_id = v_prod.produkt_id
           AND lagersaldo >= v_prod.antal;
+          
     END LOOP;
  
-    COMMIT;  -- Alla rader lagras eller inget alls
+    --COMMIT;  -- Alla rader lagras eller inget alls
 EXCEPTION
     WHEN OTHERS THEN -- catch all clause. Catch any error that may have occured in the begin block.
-        ROLLBACK;
+        --ROLLBACK;
         -- Re-raise the original exception (throw in C#) informs the caller of the procedure that the procedure failed.
         RAISE; 
 END;
@@ -397,7 +407,7 @@ $$;
 -- Test the procedure.
 
 -- Call the procedure with our sample data
-CALL lagg_bestallning(
-	'[{"produkt_id = 1,"antal = 2"},
-	{"produkt_id = 2,"antal = 3"}]'
+CALL lagga_bestallning(1,
+	'[{"produkt_id":1,"antal":2},
+	{"produkt_id":2,"antal":3}]'
 );
