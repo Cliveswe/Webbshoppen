@@ -1,1 +1,1 @@
-{"resources":{"Scripts/Webbshoppen/lektion-4-exempeldatabas.sql":{"default-projectId":"Webbshoppen","default-datasource":"postgres-jdbc-1a19b5babb3-20c4f3b8eefc2384"}}}
+{"resources":{"Scripts/Webbshoppen/lektion-4-exempeldatabas.sql":{"default-projectId":"Webbshoppen","default-datasource":"postgres-jdbc-1a19b5babb3-20c4f3b8eefc2384"},"uppgift-2-fragor.sql":{"default-projectId":"WebbshoppenHDD","default-datasource":"postgres-jdbc-1a19b92fed3-3db179b607fb1b53","default-catalog":"Webbshoppendb-hdd","default-schema":"public"}}}
