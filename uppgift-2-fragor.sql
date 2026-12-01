@@ -381,8 +381,12 @@ BEGIN
             RAISE EXCEPTION 'Produkt med ID % hittades inte.', v_prod.produkt_id;
         END IF;
     	
-    	
-    	
+    	-- Check if sufficient stock
+        IF (SELECT lagersaldo FROM produkt WHERE produkt_id = v_prod.produkt_id) < v_prod.antal THEN
+            RAISE EXCEPTION 'Otillräckligt lager för produkt %, önskat: %, tillgängligt: %',
+                            v_prod.produkt_id, v_prod.antal,
+                            (SELECT lagersaldo FROM produkt WHERE produkt_id = v_prod.produkt_id);
+    	END IF;
     	-- Insert order into the list of orders.
         INSERT INTO bestallningsrad(bestallning_id, produkt_id, antal, styckpris)
         VALUES (v_bestallning_id, v_prod.produkt_id, v_prod.antal, v_pris);
@@ -394,11 +398,8 @@ BEGIN
           AND lagersaldo >= v_prod.antal;
           
     END LOOP;
- 
-    --COMMIT;  -- Alla rader lagras eller inget alls
 EXCEPTION
     WHEN OTHERS THEN -- catch all clause. Catch any error that may have occured in the begin block.
-        --ROLLBACK;
         -- Re-raise the original exception (throw in C#) informs the caller of the procedure that the procedure failed.
         RAISE; 
 END;
