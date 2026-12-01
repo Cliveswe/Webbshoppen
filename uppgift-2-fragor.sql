@@ -344,3 +344,47 @@ select * from kund where kund_id = 1;
 
 -- Server version
 show server_version;
+
+-- ============================================================================
+-- Inlämningsuppgift 2, Del E — Automation och skalbarhet
+-- Fördjupning i relationsdatabaser för utvecklare, HT-26
+-- ============================================================================
+
+
+-- Skapa en lagrad procedur som tar kund_id, leverans_adress och en JSON-lista med produkter
+CREATE OR REPLACE PROCEDURE lagga_bestallning(
+    p_kund_id      INT,
+    p_adress       TEXT,
+    p_produkter    JSONB   -- Exempel: '[{"produkt_id":1,"antal":2},{"produkt_id":3,"antal":1}]'
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_bestallning_id INT;
+    v_prod RECORD; -- produkt_id and antal from the p_produkter JSON as a record.
+BEGIN
+    -- Starta transaktion (implicit i en procedur)
+    INSERT INTO bestallning(kund_id, leverans_adress, bestallningsdatum)
+    VALUES (p_kund_id, p_adress, CURRENT_TIMESTAMP)
+    RETURNING bestallning_id INTO v_bestallning_id;
+ 
+ 	-- loop over the products (from the JSON).
+    FOR v_prod IN SELECT * FROM jsonb_to_recordset(p_produkter) AS x(produkt_id INT, antal INT)	
+    LOOP
+        INSERT INTO bestallningsrad(bestallning_id, produkt_id, antal)
+        VALUES (v_bestallning_id, v_prod.produkt_id, v_prod.antal);
+ 
+        UPDATE produkt
+        SET lagersaldo = lagersaldo - v_prod.antal
+        WHERE produkt_id = v_prod.produkt_id
+          AND lagersaldo >= v_prod.antal;
+    END LOOP;
+ 
+    COMMIT;  -- Alla rader lagras eller inget alls
+EXCEPTION
+    WHEN OTHERS THEN -- catch all clause. Catch any error that may have occured in the begin block.
+        ROLLBACK;
+        -- Re-raise the original exception (throw in C#) informs the caller of the procedure that the procedure failed.
+        RAISE; 
+END;
+$$;
