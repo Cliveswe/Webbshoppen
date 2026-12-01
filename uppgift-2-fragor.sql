@@ -395,3 +395,9 @@ END;
 $$;
 
 -- Test the procedure.
+
+-- Call the procedure with our sample data
+CALL lagg_bestallning(
+	'[{"produkt_id = 1,"antal = 2"},
+	{"produkt_id = 2,"antal = 3"}]'
+);
