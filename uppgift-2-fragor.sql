@@ -414,7 +414,9 @@ CALL lagga_bestallning(1,
  
 -- Verify the items
 SELECT * FROM bestallningsrad
-WHERE bestallning_id = (SELECT bestallning_id
-                        FROM bestallning
-                        ORDER BY bestalld DESC
-                        LIMIT 1);
+WHERE bestallning_id = (
+	SELECT bestallning_id
+    FROM bestallning
+    ORDER BY bestalld DESC
+	LIMIT 1
+);
